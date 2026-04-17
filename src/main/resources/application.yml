@@ -1,0 +1,26 @@
+server:
+  port: 8080
+
+spring:
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/triage-platform}
+
+zapi:
+  instance-id: ${ZAPI_INSTANCE_ID:}
+  token: ${ZAPI_TOKEN:}
+  client-token: ${ZAPI_CLIENT_TOKEN:}
+
+openai:
+  api-key: ${OPENAI_API_KEY:}
+  model: gpt-4o-mini
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    dev.lucaszarzur: DEBUG

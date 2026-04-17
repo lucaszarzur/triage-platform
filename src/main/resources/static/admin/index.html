@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Triage Platform | Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f0f2f5; }
+    .navbar-brand { font-weight: 700; letter-spacing: .5px; }
+    .card-template { cursor: pointer; transition: transform .15s, box-shadow .15s; border-radius: 12px; }
+    .card-template:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+    .card-template.ativo { border: 2px solid #0d6efd; background: #f0f5ff; }
+    .badge-ativo { font-size: .7rem; }
+    .icon-lg { font-size: 2.4rem; line-height: 1; }
+    .step-row td { vertical-align: middle; }
+    .step-num { width: 36px; height: 36px; border-radius: 50%; background: #0d6efd; color: #fff;
+                display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; }
+    .section-title { font-size: .7rem; font-weight: 700; text-transform: uppercase;
+                     letter-spacing: 1px; color: #6c757d; margin-bottom: .5rem; }
+    .toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; }
+    .dado-badge { display: inline-block; background: #f1f5f9; border: 1px solid #e2e8f0;
+                  border-radius: 6px; padding: 2px 8px; font-size: .72rem; margin: 2px; }
+    .status-ativo { background: #dcfce7; color: #15803d; border-radius: 20px; padding: 3px 10px; font-size: .75rem; font-weight: 700; }
+    .status-handoff { background: #fff7ed; color: #c2410c; border-radius: 20px; padding: 3px 10px; font-size: .75rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark px-4 py-3 mb-0">
+  <span class="navbar-brand">⚡ Triage Platform</span>
+  <span class="text-secondary small">Painel de Administração</span>
+  <a href="/workflow/index.html" class="ms-auto btn btn-sm btn-outline-secondary text-white" style="font-size:.8rem">
+    ⚙️ Workflow Editor
+  </a>
+</nav>
+
+<div class="container pt-4 pb-5">
+
+  <!-- Status -->
+  <div id="statusBar" class="alert alert-primary d-flex align-items-center gap-2 mb-3" role="alert">
+    <span class="spinner-border spinner-border-sm"></span> Carregando...
+  </div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-tabs mb-4" id="mainTab">
+    <li class="nav-item">
+      <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabTemplates">
+        🧩 Templates
+      </button>
+    </li>
+    <li class="nav-item">
+      <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabConversas" onclick="loadConversas()">
+        💬 Conversas
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+
+    <!-- ── Tab Templates ── -->
+    <div class="tab-pane fade show active" id="tabTemplates">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <p class="section-title mb-0">Segmentos disponíveis</p>
+        <button class="btn btn-primary btn-sm" onclick="abrirModalNovo()">➕ Novo Segmento</button>
+      </div>
+      <div id="cardGrid" class="row g-3 mb-5"></div>
+    </div>
+
+    <!-- ── Tab Conversas ── -->
+    <div class="tab-pane fade" id="tabConversas">
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" onclick="loadConversas()">🔄 Atualizar</button>
+          <select id="filtroStatus" class="form-select form-select-sm" style="width:140px" onchange="filtrarConversas()">
+            <option value="">Todos</option>
+            <option value="ativo">Em atendimento</option>
+            <option value="handoff">Handoff</option>
+          </select>
+        </div>
+        <span id="totalConversas" class="text-muted small"></span>
+      </div>
+
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>Segmento</th>
+                <th>Etapa</th>
+                <th>Status</th>
+                <th>Última atualização</th>
+                <th>Dados coletados</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tabelaConversas">
+              <tr><td colspan="8" class="text-center text-muted py-4">Clique na aba para carregar</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal template detail -->
+<div class="modal fade" id="modalTemplate" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalTitle">Template</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Nome do Parceiro</label>
+            <input type="text" id="inputNomeParceiro" class="form-control" placeholder="ex: Oficina do João">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Telefone do Consultor (com DDI)</label>
+            <input type="text" id="inputConsultorPhone" class="form-control" placeholder="ex: 5541999990000">
+          </div>
+        </div>
+        <p class="section-title">Etapas da conversa</p>
+        <table class="table table-borderless align-middle" id="tabelaEtapas">
+          <thead class="table-light">
+            <tr><th style="width:48px">#</th><th style="width:130px">Campo</th><th>Pergunta enviada</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="mt-3">
+          <p class="section-title">Mensagem de saudação</p>
+          <div id="previewSaudacao" class="bg-light rounded p-3 small text-muted" style="white-space:pre-wrap;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+        <button class="btn btn-success me-auto" id="btnAtivarModal">✅ Ativar este template</button>
+        <button class="btn btn-primary" id="btnSalvar">Salvar configurações</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Novo Template -->
+<div class="modal fade" id="modalNovoTemplate" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title">➕ Novo Segmento</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+
+        <div class="row g-3 mb-2">
+          <div class="col-2">
+            <label class="form-label small fw-semibold">Ícone (emoji)</label>
+            <input type="text" id="novoIcone" class="form-control text-center" value="🤖" maxlength="4"
+              style="font-size:1.4rem">
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Nome do segmento</label>
+            <input type="text" id="novoNome" class="form-control" placeholder="ex: Clínica de Estética"
+              oninput="autoSegmento()">
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Chave única (segmento)</label>
+            <input type="text" id="novoSegmento" class="form-control font-monospace"
+              placeholder="ex: clinica_estetica">
+            <div class="form-text">Minúsculas, sem espaços. Não pode repetir.</div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Descrição</label>
+          <input type="text" id="novaDescricao" class="form-control"
+            placeholder="Breve descrição do que este segmento faz">
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Nome do Parceiro</label>
+            <input type="text" id="novoNomeParceiro" class="form-control" placeholder="ex: Clínica Bella">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Telefone do Consultor (DDI)</label>
+            <input type="text" id="novoConsultorPhone" class="form-control" placeholder="ex: 5541999990000">
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Mensagem de Saudação</label>
+          <textarea id="novaSaudacao" class="form-control" rows="3"
+            placeholder="Olá, {nome}! Bem-vindo à *{nomeParceiro}*!&#10;&#10;Sou o assistente e vou te ajudar."></textarea>
+          <div class="form-text">Use <code>{nome}</code> e <code>{nomeParceiro}</code> como variáveis.</div>
+        </div>
+
+        <div class="alert alert-info py-2 small mb-0">
+          💡 Após criar, use o <strong>Workflow Editor</strong> para adicionar as etapas da conversa.
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-primary" id="btnSalvarNovo" onclick="salvarNovoTemplate()">Criar Segmento</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-container">
+  <div id="toast" class="toast align-items-center text-white border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body" id="toastMsg"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  let templates = [];
+  let config = {};
+  let templateAtual = null;
+  let todasConversas = [];
+
+  const modal  = new bootstrap.Modal(document.getElementById('modalTemplate'));
+  const toastEl = new bootstrap.Toast(document.getElementById('toast'), { delay: 3000 });
+
+  function toast(msg, tipo = 'success') {
+    const el = document.getElementById('toast');
+    el.className = `toast align-items-center text-white border-0 bg-${tipo}`;
+    document.getElementById('toastMsg').textContent = msg;
+    toastEl.show();
+  }
+
+  // ── Templates ──────────────────────────────────────────────────────────────
+
+  async function load() {
+    [templates, config] = await Promise.all([
+      fetch('/admin/api/templates').then(r => r.json()),
+      fetch('/admin/api/config').then(r => r.json())
+    ]);
+    renderStatus();
+    renderCards();
+  }
+
+  function renderStatus() {
+    const ativo = templates.find(t => t.id === config.templateAtivoId);
+    const bar = document.getElementById('statusBar');
+    if (ativo) {
+      bar.className = 'alert alert-success d-flex align-items-center gap-2 mb-3';
+      bar.innerHTML = `<strong>${ativo.icone} Template ativo:</strong> ${ativo.nome}
+        <span class="badge bg-success badge-ativo ms-1">ATIVO</span>`;
+    } else {
+      bar.className = 'alert alert-warning mb-3';
+      bar.textContent = 'Nenhum template ativo selecionado.';
+    }
+  }
+
+  function renderCards() {
+    const grid = document.getElementById('cardGrid');
+    grid.innerHTML = templates.map(t => {
+      const isAtivo = t.id === config.templateAtivoId;
+      return `
+        <div class="col-sm-6 col-lg-4">
+          <div class="card card-template h-100 p-3 ${isAtivo ? 'ativo' : ''}" onclick="abrirModal('${t.id}')">
+            <div class="d-flex align-items-start justify-content-between mb-2">
+              <span class="icon-lg">${t.icone}</span>
+              ${isAtivo ? '<span class="badge bg-primary badge-ativo">ATIVO</span>' : ''}
+            </div>
+            <h6 class="fw-bold mb-1">${t.nome}</h6>
+            <p class="text-muted small mb-3" style="line-height:1.4">${t.descricao}</p>
+            <div class="d-flex align-items-center justify-content-between mt-auto gap-1">
+              <span class="badge bg-light text-dark border">${t.etapas.length} etapas</span>
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm ${isAtivo ? 'btn-outline-primary disabled' : 'btn-primary'}"
+                  onclick="event.stopPropagation(); ativar('${t.id}')">
+                  ${isAtivo ? '✅ Ativo' : 'Ativar'}
+                </button>
+                ${!isAtivo ? `<button class="btn btn-sm btn-outline-danger"
+                  onclick="event.stopPropagation(); deletarTemplate('${t.id}', '${t.nome}')"
+                  title="Excluir template">🗑️</button>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function abrirModal(id) {
+    templateAtual = templates.find(t => t.id === id);
+    if (!templateAtual) return;
+    document.getElementById('modalTitle').textContent = `${templateAtual.icone} ${templateAtual.nome}`;
+    document.getElementById('inputNomeParceiro').value = templateAtual.nomeParceiro || '';
+    document.getElementById('inputConsultorPhone').value = templateAtual.consultorPhone || '';
+    document.getElementById('previewSaudacao').textContent = templateAtual.saudacao || '';
+    const tbody = document.querySelector('#tabelaEtapas tbody');
+    tbody.innerHTML = (templateAtual.etapas || []).map((e, i) => {
+      const conds = (e.condicoes || []).map(c =>
+        `<span class="badge bg-warning text-dark" style="font-size:.65rem">⚡ ${c.tipo} "${c.valor}" → ${c.irParaCampo}</span>`
+      ).join(' ');
+      return `<tr class="step-row">
+        <td><div class="step-num mx-auto">${i + 1}</div></td>
+        <td><code>${e.campo}</code>${conds ? '<br>' + conds : ''}</td>
+        <td class="small text-muted" style="white-space:pre-wrap">${e.pergunta}</td>
+      </tr>`;
+    }).join('');
+    const btnAtivar = document.getElementById('btnAtivarModal');
+    const isAtivo = templateAtual.id === config.templateAtivoId;
+    btnAtivar.textContent = isAtivo ? '✅ Template já ativo' : '✅ Ativar este template';
+    btnAtivar.disabled = isAtivo;
+    modal.show();
+  }
+
+  async function ativar(id) {
+    const res = await fetch(`/admin/api/templates/${id}/ativar`, { method: 'POST' });
+    if (res.ok) { config.templateAtivoId = id; renderStatus(); renderCards(); toast('Template ativado!'); }
+    else toast('Erro ao ativar template.', 'danger');
+  }
+
+  document.getElementById('btnAtivarModal').addEventListener('click', () => {
+    if (templateAtual) ativar(templateAtual.id).then(() => modal.hide());
+  });
+
+  document.getElementById('btnSalvar').addEventListener('click', async () => {
+    if (!templateAtual) return;
+    const body = {
+      nomeParceiro: document.getElementById('inputNomeParceiro').value,
+      consultorPhone: document.getElementById('inputConsultorPhone').value
+    };
+    const res = await fetch(`/admin/api/templates/${templateAtual.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (res.ok) {
+      const updated = await res.json();
+      const idx = templates.findIndex(t => t.id === updated.id);
+      if (idx >= 0) templates[idx] = updated;
+      templateAtual = updated;
+      renderCards();
+      toast('Configurações salvas!');
+    } else toast('Erro ao salvar.', 'danger');
+  });
+
+  // ── Conversas ───────────────────────────────────────────────────────────────
+
+  async function loadConversas() {
+    document.getElementById('tabelaConversas').innerHTML =
+      '<tr><td colspan="8" class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm"></span> Carregando...</td></tr>';
+    todasConversas = await fetch('/admin/api/conversas').then(r => r.json());
+    filtrarConversas();
+  }
+
+  function filtrarConversas() {
+    const filtro = document.getElementById('filtroStatus').value;
+    const lista = todasConversas.filter(c => {
+      if (filtro === 'ativo')   return !c.handoff;
+      if (filtro === 'handoff') return c.handoff;
+      return true;
+    });
+    document.getElementById('totalConversas').textContent = `${lista.length} conversa(s)`;
+    renderConversas(lista);
+  }
+
+  function renderConversas(lista) {
+    const tbody = document.getElementById('tabelaConversas');
+    if (!lista.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Nenhuma conversa encontrada.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = lista.map(c => {
+      const tmpl = templates.find(t => t.id === c.templateId);
+      const nomeTemplate = tmpl ? `${tmpl.icone} ${tmpl.nome}` : c.templateId || '—';
+      const totalEtapas = tmpl ? tmpl.etapas.length : '?';
+      const etapaLabel = c.handoff ? 'Concluído' : `${c.etapaAtual} / ${totalEtapas}`;
+      const statusHtml = c.handoff
+        ? '<span class="status-handoff">🔴 Handoff</span>'
+        : '<span class="status-ativo">🟢 Em atendimento</span>';
+      const dados = Object.entries(c.dados || {}).map(([k, v]) =>
+        `<span class="dado-badge"><b>${k}:</b> ${v.length > 30 ? v.substring(0, 30) + '…' : v}</span>`
+      ).join('');
+      const atualizadoEm = c.atualizadoEm
+        ? new Date(c.atualizadoEm).toLocaleString('pt-BR')
+        : '—';
+      return `<tr>
+        <td class="fw-semibold">${c.senderName || '—'}</td>
+        <td><code style="font-size:.8rem">${c.phone}</code></td>
+        <td style="font-size:.85rem">${nomeTemplate}</td>
+        <td style="font-size:.85rem">${etapaLabel}</td>
+        <td>${statusHtml}</td>
+        <td style="font-size:.8rem; color:#6b7280">${atualizadoEm}</td>
+        <td style="max-width:220px">${dados || '<span class="text-muted" style="font-size:.8rem">—</span>'}</td>
+        <td>
+          <button class="btn btn-sm btn-outline-danger" onclick="resetarConversa('${c.phone}')">
+            🔄 Reset
+          </button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function resetarConversa(phone) {
+    if (!confirm(`Resetar conversa de ${phone}? O cliente poderá iniciar do zero.`)) return;
+    const res = await fetch(`/admin/api/conversas/${encodeURIComponent(phone)}`, { method: 'DELETE' });
+    if (res.ok) {
+      todasConversas = todasConversas.filter(c => c.phone !== phone);
+      filtrarConversas();
+      toast('Conversa resetada.');
+    } else toast('Erro ao resetar.', 'danger');
+  }
+
+  // ── Novo Template ──────────────────────────────────────────────────────────
+
+  const modalNovo = new bootstrap.Modal(document.getElementById('modalNovoTemplate'));
+
+  function abrirModalNovo() {
+    document.getElementById('novoIcone').value = '🤖';
+    document.getElementById('novoNome').value = '';
+    document.getElementById('novoSegmento').value = '';
+    document.getElementById('novaDescricao').value = '';
+    document.getElementById('novoNomeParceiro').value = '';
+    document.getElementById('novoConsultorPhone').value = '';
+    document.getElementById('novaSaudacao').value = '';
+    modalNovo.show();
+  }
+
+  function autoSegmento() {
+    const nome = document.getElementById('novoNome').value;
+    const seg = nome.toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    document.getElementById('novoSegmento').value = seg;
+  }
+
+  async function salvarNovoTemplate() {
+    const btn = document.getElementById('btnSalvarNovo');
+    const body = {
+      icone:          document.getElementById('novoIcone').value.trim() || '🤖',
+      nome:           document.getElementById('novoNome').value.trim(),
+      segmento:       document.getElementById('novoSegmento').value.trim(),
+      descricao:      document.getElementById('novaDescricao').value.trim(),
+      nomeParceiro:   document.getElementById('novoNomeParceiro').value.trim(),
+      consultorPhone: document.getElementById('novoConsultorPhone').value.trim(),
+      saudacao:       document.getElementById('novaSaudacao').value.trim()
+    };
+
+    if (!body.nome || !body.segmento) {
+      toast('Preencha Nome e Chave do segmento.', 'warning'); return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Criando...';
+
+    const res = await fetch('/admin/api/templates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    btn.disabled = false;
+    btn.textContent = 'Criar Segmento';
+
+    if (res.ok) {
+      const novo = await res.json();
+      templates.push(novo);
+      renderCards();
+      modalNovo.hide();
+      toast(`Segmento "${novo.nome}" criado! Abra o Workflow Editor para adicionar etapas.`);
+    } else {
+      const msg = await res.text();
+      toast(msg || 'Erro ao criar segmento.', 'danger');
+    }
+  }
+
+  async function deletarTemplate(id, nome) {
+    if (!confirm(`Excluir o segmento "${nome}"? Esta ação não pode ser desfeita.`)) return;
+    const res = await fetch(`/admin/api/templates/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      templates = templates.filter(t => t.id !== id);
+      renderCards();
+      toast(`Segmento "${nome}" excluído.`);
+    } else toast('Erro ao excluir.', 'danger');
+  }
+
+  load();
+</script>
+</body>
+</html>
